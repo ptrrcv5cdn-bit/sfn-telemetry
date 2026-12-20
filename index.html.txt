@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SFN Telemetry" />
+  <title>SFN Motorsport Telemetry</title>
+  <style>
+    :root { --bg:#0b0f17; --panel:#131a26; --panel-2:#1a2333; --text:#eef2f8; --muted:#93a1b5; --accent:#e11d48; --border:#263247; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:env(safe-area-inset-bottom); }
+    header { position:sticky; top:0; z-index:20; background:rgba(11,15,23,.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .badge { background:var(--accent); color:#fff; font-weight:700; font-size:12px; padding:4px 8px; border-radius:6px; }
+    h1 { font-size:16px; margin:0; }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button, label.btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 11px; font-size:13px; cursor:pointer; }
+    button.primary { background:var(--accent); border-color:var(--accent); font-weight:600; }
+    input[type="file"] { display:none; }
+    nav.tabs { display:flex; overflow-x:auto; gap:6px; padding:10px 16px; border-bottom:1px solid var(--border); background:var(--bg); scrollbar-width:none; }
+    .tab { white-space:nowrap; padding:8px 12px; border-radius:999px; border:1px solid var(--border); background:var(--panel); color:var(--muted); font-size:13px; cursor:pointer; }
+    .tab.active { background:var(--text); color:var(--bg); border-color:var(--text); font-weight:700; }
+    main { padding:16px; max-width:1120px; margin:0 auto; }
+    .panel { display:none; } .panel.active { display:block; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:14px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px; }
+    .kpi-label { font-size:12px; color:var(--muted); } .kpi-val { font-size:24px; font-weight:700; margin-top:4px; }
+    canvas { width:100%; height:280px; background:var(--panel); border:1px solid var(--border); border-radius:12px; display:block; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:12px 0; }
+    input[type="range"] { flex:1; min-width:180px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:left; }
+    th { color:var(--muted); font-weight:600; }
+    .heatmap { display:grid; grid-template-columns:repeat(20,1fr); gap:3px; margin-top:10px; }
+    .cell { aspect-ratio:1; border-radius:3px; background:#1e293b; }
+    .calc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+    select, input[type="number"], input[type="text"] { width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:14px; }
+    .muted { color:var(--muted); font-size:13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="badge">SFN</span><h1>Motorsport Telemetry PWA</h1></div>
+    <div class="controls">
+      <label class="btn">Tuo CSV<input type="file" id="csvInput" accept=".csv,text/csv" /></label>
+      <button id="demoBtn">Demodata</button>
+      <button class="primary" id="installBtn" hidden>Asenna</button>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="t1">01 Yleiskatsaus</button>
+    <button class="tab" data-tab="t2">02 Kierrokset</button>
+    <button class="tab" data-tab="t3">03 Lämpökartta</button>
+    <button class="tab" data-tab="t4">04 Mutka-analyysi</button>
+    <button class="tab" data-tab="t5">05 Rata &amp; Metrit</button>
+    <button class="tab" data-tab="t6">06 Setupit</button>
+  </nav>
+  <main>
+    <div class="row">
+      <span class="muted" id="cursorReadout">Kursori: 0 m</span>
+      <input type="range" id="cursorSlider" min="0" max="119" value="0" />
+    </div>
+    <section class="panel active" id="t1">
+      <div class="grid">
+        <div class="card"><div class="kpi-label">Paras kierros</div><div class="kpi-val">46.82s</div></div>
+        <div class="card"><div class="kpi-label">Huippunopeus</div><div class="kpi-val">114 km/h</div></div>
+        <div class="card"><div class="kpi-label">Max RPM</div><div class="kpi-val">15 420</div></div>
+        <div class="card"><div class="kpi-label">Max EGT / H2</div><div class="kpi-val">648 °C</div></div>
+      </div>
+      <canvas id="overviewCanvas" width="1040" height="280"></canvas>
+    </section>
+    <section class="panel" id="t2"><div class="card"><table><thead><tr><th>Kierros</th><th>Aika</th><th>Max km/h</th><th>Min RPM</th><th>Ero</th></tr></thead><tbody id="lapTable"></tbody></table></div></section>
+    <section class="panel" id="t3"><div class="card"><div class="row"><button data-heat="h1" class="heatBtn primary">H1 Lämpökartta</button><button data-heat="h2" class="heatBtn">H2 Lämpökartta</button></div><div class="heatmap" id="heatmapGrid"></div></div></section>
+    <section class="panel" id="t4"><div class="card"><table><thead><tr><th>Mutka</th><th>Sisääntulo</th><th>Apex</th><th>Ulostulo</th><th>Minimi</th></tr></thead><tbody id="cornerTable"></tbody></table></div></section>
+    <section class="panel" id="t5"><canvas id="trackCanvas" width="1040" height="320"></canvas><p class="muted">Metrimerkit ja synkronoitu sijainti päivittyvät liukusäätimellä.</p></section>
+    <section class="panel" id="t6">
+      <div class="card">
+        <h3>Takarataslaskuri (10T / 11T / 12T)</h3>
+        <div class="calc-grid">
+          <div><label class="muted">Etukytkin (T)</label><select id="frontSprocket"><option value="10">10T</option><option value="11" selected>11T</option><option value="12">12T</option></select></div>
+          <div><label class="muted">Takaratas (T)</label><input type="number" id="rearSprocket" value="76" /></div>
+          <div><label class="muted">Rengaskehä (mm)</label><input type="number" id="tireCirc" value="1365" /></div>
+          <div><label class="muted">RPM</label><input type="number" id="calcRpm" value="14500" /></div>
+        </div>
+        <div class="row">
+          <div class="card"><div class="kpi-label">Välityssuhde</div><div class="kpi-val" id="ratioOut">6.91</div></div>
+          <div class="card"><div class="kpi-label">Arvioitu nopeus</div><div class="kpi-val" id="speedOut">103 km/h</div></div>
+        </div>
+        <div class="row"><input type="text" id="setupNote" placeholder="Setup-muistiinpano..." /><button class="primary" id="saveSetupBtn">Tallenna</button></div>
+        <p class="muted" id="setupStatus">Tallennettu paikallisesti.</p>
+      </div>
+    </section>
+  </main>
+  <script>
+    const samples = Array.from({ length: 120 }, (_, i) => ({
+      m: i * 10,
+      speed: Math.max(42, 68 + 42 * Math.sin(i * 0.14) + 8 * Math.cos(i * 0.37)),
+      rpm: Math.round(9200 + (68 + 42 * Math.sin(i * 0.14)) * 52),
+      h1: Math.round(560 + 95 * Math.sin(i * 0.08 + 0.5)),
+      h2: Math.round(545 + 88 * Math.cos(i * 0.07))
+    }));
+    const tabs = document.querySelectorAll(".tab"), panels = document.querySelectorAll(".panel");
+    tabs.forEach(t => t.addEventListener("click", () => {
+      tabs.forEach(x => x.classList.remove("active")); panels.forEach(p => p.classList.remove("active"));
+      t.classList.add("active"); document.getElementById(t.dataset.tab).classList.add("active"); drawAll();
+    }));
+    const slider = document.getElementById("cursorSlider");
+    function setCursor(idx) {
+      slider.value = idx; const s = samples[idx];
+      document.getElementById("cursorReadout").textContent = `Kursori: ${s.m} m | ${s.speed.toFixed(1)} km/h | ${s.rpm} RPM`;
+      drawAll();
+    }
+    slider.addEventListener("input", e => setCursor(Number(e.target.value)));
+    function drawOverview() {
+      const c = document.getElementById("overviewCanvas"), ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height); const idx = Number(slider.value);
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5; ctx.beginPath();
+      samples.forEach((s, i) => { const x = 40 + (i / (samples.length - 1)) * (c.width - 56), y = 252 - ((s.speed - 35) / 90) * 230; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+      const cx = 40 + (idx / (samples.length - 1)) * (c.width - 56);
+      ctx.strokeStyle = "#e11d48"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, 12); ctx.lineTo(cx, 260); ctx.stroke();
+    }
+    function drawTrack() {
+      const c = document.getElementById("trackCanvas"), ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height); const idx = Number(slider.value);
+      const pts = samples.map((_, i) => { const t = (i / samples.length) * Math.PI * 2; return { x: c.width / 2 + Math.cos(t) * 340 + Math.sin(t * 2) * 70, y: c.height / 2 + Math.sin(t) * 105 }; });
+      ctx.strokeStyle = "#475569"; ctx.lineWidth = 14; ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = "#e11d48"; ctx.beginPath(); ctx.arc(pts[idx].x, pts[idx].y, 10, 0, Math.PI * 2); ctx.fill();
+    }
+    function renderHeat(mode = "h1") {
+      const g = document.getElementById("heatmapGrid"); g.innerHTML = "";
+      samples.slice(0, 80).forEach(s => {
+        const val = mode === "h1" ? s.h1 : s.h2, norm = Math.max(0, Math.min(1, (val - 480) / 210));
+        const d = document.createElement("div"); d.className = "cell"; d.style.background = `hsl(${(1 - norm) * 210},85%,52%)`; g.appendChild(d);
+      });
+    }
+    document.querySelectorAll(".heatBtn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".heatBtn").forEach(x => x.classList.remove("primary"));
+      b.classList.add("primary"); renderHeat(b.dataset.heat);
+    }));
+    document.getElementById("lapTable").innerHTML = [["L1","47.41s","112 km/h","9 410","+0.59s"],["L2","46.82s","114 km/h","9 680","0.00s"],["L3","47.05s","113 km/h","9 520","+0.23s"]].map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("");
+    document.getElementById("cornerTable").innerHTML = [["T1","112 km/h","76 km/h","98 km/h","74 km/h"],["T2","105 km/h","64 km/h","94 km/h","62 km/h"],["T3","114 km/h","81 km/h","109 km/h","80 km/h"]].map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("");
+    function calcGear() {
+      const f = Number(document.getElementById("frontSprocket").value), r = Number(document.getElementById("rearSprocket").value) || 76;
+      const c = Number(document.getElementById("tireCirc").value) || 1365, rpm = Number(document.getElementById("calcRpm").value) || 14500;
+      const ratio = r / f;
+      document.getElementById("ratioOut").textContent = ratio.toFixed(2);
+      document.getElementById("speedOut").textContent = `${Math.round((rpm * c * 60) / (ratio * 1e6))} km/h`;
+    }
+    ["frontSprocket","rearSprocket","tireCirc","calcRpm"].forEach(id => document.getElementById(id).addEventListener("input", calcGear));
+    const setupKey = "sfn_telemetry_setup_v1";
+    const saved = localStorage.getItem(setupKey); if (saved) document.getElementById("setupNote").value = saved;
+    document.getElementById("saveSetupBtn").addEventListener("click", () => { localStorage.setItem(setupKey, document.getElementById("setupNote").value); document.getElementById("setupStatus").textContent = "Tallennettu paikallisesti."; });
+    document.getElementById("demoBtn").addEventListener("click", () => location.reload());
+    function drawAll() { drawOverview(); drawTrack(); }
+    renderHeat("h1"); calcGear(); setCursor(0);
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      const sw = new Blob([`const CACHE="sfn-telemetry-v1";self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["./"]))));self.addEventListener("fetch",e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));`], { type: "text/javascript" });
+      navigator.serviceWorker.register(URL.createObjectURL(sw)).catch(() => {});
+    }
+  </script>
+</body>
+</html>
