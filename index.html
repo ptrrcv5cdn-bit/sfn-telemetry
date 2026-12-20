@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SFN Telemetry" />
+  <title>SFN Motorsport Telemetry Pro</title>
+  <style>
+    :root {
+      --bg:#090d14; --panel:#111824; --panel-2:#182233; --text:#f1f5f9;
+      --muted:#94a3b8; --accent:#e11d48; --accent-2:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --border:#243247;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding-bottom:calc(28px + env(safe-area-inset-bottom)); }
+    header { position:sticky; top:0; z-index:30; background:rgba(9,13,20,.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:12px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .badge { background:linear-gradient(135deg,var(--accent),#fb7185); color:#fff; font-weight:800; font-size:12px; padding:5px 9px; border-radius:7px; letter-spacing:.04em; }
+    h1 { font-size:16px; margin:0; }
+    h3 { margin:0 0 10px; font-size:15px; }
+    .sub { font-size:12px; color:var(--muted); }
+    .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    button, label.btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:9px; padding:8px 12px; font-size:13px; cursor:pointer; }
+    button.primary { background:var(--accent); border-color:var(--accent); font-weight:700; }
+    button.ghost { background:transparent; }
+    button.mini { padding:5px 9px; font-size:12px; }
+    input[type="file"] { display:none; }
+    nav.tabs { display:flex; overflow-x:auto; gap:6px; padding:10px 16px; border-bottom:1px solid var(--border); background:var(--bg); scrollbar-width:none; }
+    .tab { white-space:nowrap; padding:8px 13px; border-radius:999px; border:1px solid var(--border); background:var(--panel); color:var(--muted); font-size:13px; cursor:pointer; }
+    .tab.active { background:var(--text); color:var(--bg); border-color:var(--text); font-weight:700; }
+    main { padding:16px; max-width:1160px; margin:0 auto; }
+    .panel { display:none; } .panel.active { display:block; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:14px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px; margin-bottom:12px; }
+    .kpi-label { font-size:12px; color:var(--muted); }
+    .kpi-val { font-size:24px; font-weight:800; margin-top:4px; }
+    .kpi-sub { font-size:12px; color:var(--accent-2); margin-top:4px; }
+    canvas { width:100%; height:310px; background:var(--panel); border:1px solid var(--border); border-radius:14px; display:block; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+    input[type="range"] { flex:1; min-width:180px; accent-color:var(--accent); }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { padding:10px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:600; }
+    tr.best td:first-child { color:var(--ok); font-weight:700; }
+    .heatmap { display:grid; grid-template-columns:repeat(20,1fr); gap:4px; margin-top:12px; }
+    .cell { aspect-ratio:1; border-radius:4px; border:1px solid rgba(255,255,255,.05); }
+    .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+    label.field { display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted); }
+    select, input[type="number"], input[type="text"], textarea { width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:9px; padding:9px 11px; font-size:14px; font-family:inherit; }
+    textarea { min-height:74px; resize:vertical; }
+    .muted { color:var(--muted); font-size:13px; }
+    .pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--panel-2); border:1px solid var(--border); font-size:12px; color:var(--muted); }
+    .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); display:inline-block; }
+    .dot.ok { background:var(--ok); }
+    .dot.err { background:var(--accent); }
+    .pressure-delta { font-size:12px; color:var(--accent-2); margin-top:4px; }
+    .actions-cell { display:flex; gap:6px; flex-wrap:wrap; }
+    .coach-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-top:12px; }
+    .coach-box { background:var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .coach-box.ok { border-color:rgba(34,197,94,.45); }
+    .coach-box.warn { border-color:rgba(225,29,72,.45); }
+    .coach-box ul { margin:6px 0 0; padding-left:18px; }
+    .coach-box li { margin-bottom:6px; font-size:13px; }
+    .eq-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; margin-top:8px; }
+    .eq-box { background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="badge">SFN</span>
+      <div>
+        <h1>Motorsport Telemetry Pro</h1>
+        <div class="sub" id="dataSourceLabel">Lähde: Demodata • Aktiivinen: Unto-Olavi Laakkonen</div>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="pill" id="wifiHeaderBadge"><span class="dot" id="wifiDot"></span>Unigo Wi-Fi: Valmius</span>
+      <label class="btn">Tuo CSV<input type="file" id="csvInput" accept=".csv,text/csv" /></label>
+      <button id="demoBtn">Palauta demo</button>
+      <button class="primary" id="clearCacheBtn">Päivitä PWA</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="t1">01 Yleiskatsaus</button>
+    <button class="tab" data-tab="t2">02 Kierrokset</button>
+    <button class="tab" data-tab="t3">03 Lämpökartta</button>
+    <button class="tab" data-tab="t4">04 Mutka-analyysi</button>
+    <button class="tab" data-tab="t5">05 Rata &amp; Metrit</button>
+    <button class="tab" data-tab="t6">06 Setupit</button>
+  </nav>
+
+  <main>
+    <div class="card">
+      <div class="row" style="margin:0;">
+        <span class="pill" id="cursorReadout">Kursori: 0 m</span>
+        <input type="range" id="cursorSlider" min="0" max="119" value="0" />
+        <button id="playBtn">▶ Toista</button>
+      </div>
+    </div>
+
+    <section class="panel active" id="t1">
+      <div class="grid">
+        <div class="card"><div class="kpi-label">Paras kierros</div><div class="kpi-val" id="kpiLap">46.82s</div><div class="kpi-sub" id="kpiLapSub">Kierros L2</div></div>
+        <div class="card"><div class="kpi-label">Huippunopeus</div><div class="kpi-val" id="kpiSpeed">114.2 km/h</div><div class="kpi-sub" id="kpiSpeedNow">Nyt: --</div></div>
+        <div class="card"><div class="kpi-label">Max RPM</div><div class="kpi-val" id="kpiRpm">15 420</div><div class="kpi-sub" id="kpiRpmNow">Nyt: --</div></div>
+        <div class="card"><div class="kpi-label">Max EGT / H1-H2</div><div class="kpi-val" id="kpiTemp">655 °C</div><div class="kpi-sub" id="kpiTempNow">H1: -- | H2: --</div></div>
+      </div>
+      <canvas id="overviewCanvas" width="1100" height="310"></canvas>
+    </section>
+
+    <section class="panel" id="t2">
+      <div class="card">
+        <h3>Kierrosajat (generoitu automaattisesti datasta)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kierros</th><th>Aika</th><th>Max km/h</th><th>Min RPM</th><th>Ero</th></tr></thead>
+            <tbody id="lapTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="t3">
+      <div class="card">
+        <div class="row" style="margin-top:0;">
+          <button data-heat="h1" class="heatBtn primary">H1 Lämpökartta</button>
+          <button data-heat="h2" class="heatBtn">H2 Lämpökartta</button>
+          <span class="muted" id="heatSummary">Keskiarvo: --</span>
+        </div>
+        <div class="heatmap" id="heatmapGrid"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="t4">
+      <div class="card">
+        <div class="row" style="margin-top:0; justify-content:space-between;">
+          <h3>Kahden kuljettajan mutka-analyysi</h3>
+          <div class="row" style="margin:0;">
+            <select id="driverA" style="width:auto;">
+              <option value="Laakkonen">Unto-Olavi Laakkonen</option>
+              <option value="Vepsäläinen">Valtteri Vepsäläinen</option>
+            </select>
+            <span class="muted">vs.</span>
+            <select id="driverB" style="width:auto;">
+              <option value="Vepsäläinen">Valtteri Vepsäläinen</option>
+              <option value="Laakkonen">Unto-Olavi Laakkonen</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mutka</th>
+                <th id="thDriverA">Laakkonen (Apex / Ulostulo)</th>
+                <th id="thDriverB">Vepsäläinen (Apex / Ulostulo)</th>
+                <th>Ero</th>
+                <th>Valmennus</th>
+              </tr>
+            </thead>
+            <tbody id="cornerTable"></tbody>
+          </table>
+        </div>
+        <div class="coach-grid">
+          <div class="coach-box ok">
+            <strong id="strengthTitle">Missä parempi</strong>
+            <ul id="coachStrengths"></ul>
+          </div>
+          <div class="coach-box warn">
+            <strong id="fixTitle">Mitä pitää korjata</strong>
+            <ul id="coachFixes"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="t5">
+      <div class="card">
+        <div class="row" style="margin-top:0; justify-content:space-between;">
+          <h3>Ratakartta &amp; metrit</h3>
+          <span class="pill" id="trackSectorPill">Sektori: S1 • 0 m</span>
+        </div>
+        <canvas id="trackCanvas" width="1100" height="340"></canvas>
+        <p class="muted" id="trackMeta">Sijainti: 0 m / 1190 m • Seuraava merkki: 200 m</p>
+      </div>
+    </section>
+
+    <section class="panel" id="t6">
+      <div class="card">
+        <h3>Välitysvastaavuus (10T / 11T / 12T) &amp; nopeuslaskuri</h3>
+        <div class="form-grid">
+          <label class="field">Etukytkin (T)
+            <select id="frontSprocket">
+              <option value="10">10T</option>
+              <option value="11" selected>11T</option>
+              <option value="12">12T</option>
+            </select>
+          </label>
+          <label class="field">Takaratas (T)<input type="number" id="rearSprocket" value="78" /></label>
+          <label class="field">Rengaskehä (mm)<input type="number" id="tireCirc" value="1365" /></label>
+          <label class="field">RPM<input type="number" id="calcRpm" value="14500" /></label>
+          <label class="field">Luisto (%)<input type="number" step="0.1" id="slipPct" value="3.0" /></label>
+        </div>
+        <div class="eq-grid">
+          <div class="eq-box"><div class="kpi-label">10T eturattaalla</div><div class="kpi-val" id="eq10Val">70.9T</div><div class="sub" id="eq10Round">Pyöristetty: 71T</div></div>
+          <div class="eq-box"><div class="kpi-label">11T eturattaalla</div><div class="kpi-val" id="eq11Val">78.0T</div><div class="sub" id="eq11Round">Pyöristetty: 78T</div></div>
+          <div class="eq-box"><div class="kpi-label">12T eturattaalla</div><div class="kpi-val" id="eq12Val">85.1T</div><div class="sub" id="eq12Round">Pyöristetty: 85T</div></div>
+          <div class="eq-box"><div class="kpi-label">Välitys / Nopeus</div><div class="kpi-val" id="ratioOut">7.09</div><div class="sub" id="speedOut">~162 km/h</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Rengaspaineet (Kylmä / Kuuma, bar)</h3>
+        <div class="form-grid">
+          <label class="field">VL Kylmä<input type="number" step="0.01" id="pFlCold" value="0.75" /></label>
+          <label class="field">VL Kuuma<input type="number" step="0.01" id="pFlHot" value="0.95" /></label>
+          <label class="field">VP Kylmä<input type="number" step="0.01" id="pFrCold" value="0.75" /></label>
+          <label class="field">VP Kuuma<input type="number" step="0.01" id="pFrHot" value="0.96" /></label>
+          <label class="field">TL Kylmä<input type="number" step="0.01" id="pRlCold" value="0.78" /></label>
+          <label class="field">TL Kuuma<input type="number" step="0.01" id="pRlHot" value="0.98" /></label>
+          <label class="field">TP Kylmä<input type="number" step="0.01" id="pRrCold" value="0.78" /></label>
+          <label class="field">TP Kuuma<input type="number" step="0.01" id="pRrHot" value="0.99" /></label>
+        </div>
+        <div class="grid" style="margin-top:12px; margin-bottom:0;">
+          <div class="card" style="margin:0;"><div class="kpi-label">Etu Δ (Kuum–Kylmä)</div><div class="kpi-val" id="deltaFront">+0.20</div><div class="pressure-delta" id="avgFront">KA 0.75 → 0.96</div></div>
+          <div class="card" style="margin:0;"><div class="kpi-label">Taka Δ (Kuum–Kylmä)</div><div class="kpi-val" id="deltaRear">+0.20</div><div class="pressure-delta" id="avgRear">KA 0.78 → 0.99</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Kuljettaja &amp; alustasetupit</h3>
+        <div class="form-grid">
+          <label class="field">Kuljettaja
+            <select id="setupDriver">
+              <option value="Unto-Olavi Laakkonen">Unto-Olavi Laakkonen</option>
+              <option value="Valtteri Vepsäläinen">Valtteri Vepsäläinen</option>
+            </select>
+          </label>
+          <label class="field">Sessio / Erä<input type="text" id="setupSession" placeholder="esim. FP1 / Q / Heat 1" /></label>
+          <label class="field">Runko<input type="text" id="setupChassis" placeholder="Kart Republic KR..." /></label>
+          <label class="field">Taka-akseli<input type="text" id="setupAxle" placeholder="50mm N / Medium / H" /></label>
+          <label class="field">Eturaide (mm)<input type="number" id="setupFrontTrack" value="1380" /></label>
+          <label class="field">Takaraide (mm)<input type="number" id="setupRearTrack" value="1395" /></label>
+          <label class="field">Kaasutin / Suutin<input type="text" id="setupCarb" placeholder="HS / LS / EGT" /></label>
+        </div>
+        <div class="row">
+          <textarea id="setupNote" placeholder="Muistiinpanot: rengaspaineet, camber, caster, ratapinta..."></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Unigo-One Wi-Fi-tuonti &amp; synkronointi</h3>
+        <div class="form-grid">
+          <label class="field">Tiimin Wi-Fi SSID (viite)<input type="text" id="wifiSsid" placeholder="esim. SFN-Unigo" /></label>
+          <label class="field">Unigo-One URL (JSON/CSV)<input type="text" id="wifiEndpoint" placeholder="https://.../telemetry.csv" /></label>
+          <label class="field">Automaattihaku (s, 0=pois)<input type="number" id="wifiInterval" value="0" /></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="fetchUnigoBtn">Hae Wi-Fi:stä &amp; päivitä kaikki</button>
+          <button id="pasteImportBtn">Tuo liitetty CSV/JSON</button>
+          <button id="saveSessionBtn">Tallenna sessio historiaan</button>
+          <button class="ghost" id="exportSetupBtn">Vie JSON</button>
+        </div>
+        <textarea id="rawPaste" placeholder="Jos Safari estää suoran HTTP-haun, liitä Unigo-Onen CSV- tai JSON-rivi(t) tähän ja paina 'Tuo liitetty CSV/JSON'..."></textarea>
+        <p class="muted" id="wifiStatus">Tila: Valmius. (Salasanaa ei tallenneta julkiseen koodiin.)</p>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-top:0; justify-content:space-between;">
+          <h3>Sessiohistoria (paikallinen)</h3>
+          <button class="ghost mini" id="clearHistoryBtn">Tyhjennä historia</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Aika / Sessio</th><th>Kuljettaja</th><th>Paineet</th><th>Välitys</th><th>Toiminnot</th></tr>
+            </thead>
+            <tbody id="historyTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const makeDriverDataset = (driver) => {
+      const shift = driver === "Vepsäläinen" ? 1 : 0;
+      return Array.from({ length: 120 }, (_, i) => {
+        const wave = Math.sin(i * 0.13 + shift * 0.25);
+        const speed = Math.max(40, 74 + 38 * wave + 7 * Math.cos(i * 0.35 - shift * 0.2) + (shift ? -1.2 : 1.4));
+        return {
+          m: i * 10,
+          speed,
+          rpm: Math.round(9300 + speed * 51 + (shift ? -120 : 140)),
+          h1: Math.round(562 + 88 * Math.sin(i * 0.08 + 0.4 + shift * 0.15)),
+          h2: Math.round(548 + 82 * Math.cos(i * 0.07 + shift * 0.12))
+        };
+      });
+    };
+
+    const driverDatasets = {
+      "Laakkonen": makeDriverDataset("Laakkonen"),
+      "Vepsäläinen": makeDriverDataset("Vepsäläinen")
+    };
+
+    let activeDriver = "Laakkonen";
+    let samples = driverDatasets[activeDriver];
+    let timer = null;
+    let pollTimer = null;
+
+    const tabs = document.querySelectorAll(".tab");
+    const panels = document.querySelectorAll(".panel");
+    tabs.forEach(t => t.addEventListener("click", () => {
+      tabs.forEach(x => x.classList.remove("active"));
+      panels.forEach(p => p.classList.remove("active"));
+      t.classList.add("active");
+      document.getElementById(t.dataset.tab).classList.add("active");
+      rebuildAllViews();
+    }));
+
+    const slider = document.getElementById("cursorSlider");
+    function updateKpis(idx) {
+      const s = samples[idx] || samples[0];
+      const maxSpd = Math.max(...samples.map(x => x.speed));
+      const maxRpm = Math.max(...samples.map(x => x.rpm));
+      const maxTemp = Math.max(...samples.map(x => Math.max(x.h1, x.h2)));
+      const totalM = samples[samples.length - 1].m;
+      const sector = idx < samples.length / 3 ? "S1" : idx < (samples.length * 2) / 3 ? "S2" : "S3";
+      const nextMark = Math.min(totalM, (Math.floor(s.m / 200) + 1) * 200);
+      slider.max = String(Math.max(0, samples.length - 1));
+      document.getElementById("kpiSpeed").textContent = `${maxSpd.toFixed(1)} km/h`;
+      document.getElementById("kpiRpm").textContent = maxRpm.toLocaleString("fi-FI");
+      document.getElementById("kpiTemp").textContent = `${maxTemp} °C`;
+      document.getElementById("kpiSpeedNow").textContent = `Nyt: ${s.speed.toFixed(1)} km/h`;
+      document.getElementById("kpiRpmNow").textContent = `Nyt: ${s.rpm.toLocaleString("fi-FI")} RPM`;
+      document.getElementById("kpiTempNow").textContent = `H1: ${s.h1} °C | H2: ${s.h2} °C`;
+      document.getElementById("cursorReadout").textContent = `Kursori: ${s.m} m | ${s.speed.toFixed(1)} km/h | ${s.rpm} RPM`;
+      document.getElementById("trackSectorPill").textContent = `Sektori: ${sector} • ${s.m} m`;
+      document.getElementById("trackMeta").textContent = `Sijainti: ${s.m} m / ${totalM} m • Seuraava merkki: ${nextMark} m`;
+    }
+
+    function setCursor(idx) {
+      const clamped = Math.max(0, Math.min(samples.length - 1, idx));
+      slider.value = String(clamped);
+      updateKpis(clamped);
+      drawOverview();
+      drawTrack();
+    }
+    slider.addEventListener("input", e => setCursor(Number(e.target.value)));
+
+    document.getElementById("playBtn").addEventListener("click", e => {
+      if (timer) { clearInterval(timer); timer = null; e.target.textContent = "▶ Toista"; return; }
+      e.target.textContent = "❚❚ Tauko";
+      timer = setInterval(() => setCursor((Number(slider.value) + 1) % samples.length), 140);
+    });
+
+    function drawOverview() {
+      const c = document.getElementById("overviewCanvas"), ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height);
+      const idx = Number(slider.value);
+      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+      for (let g = 0; g <= 4; g++) {
+        const y = 24 + (g / 4) * 254;
+        ctx.beginPath(); ctx.moveTo(44, y); ctx.lineTo(c.width - 16, y); ctx.stroke();
+      }
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5; ctx.beginPath();
+      samples.forEach((s, i) => {
+        const x = 44 + (i / Math.max(1, samples.length - 1)) * (c.width - 60);
+        const y = 278 - ((s.speed - 35) / 90) * 254;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      });
+      ctx.stroke();
+      const cx = 44 + (idx / Math.max(1, samples.length - 1)) * (c.width - 60);
+      ctx.strokeStyle = "#e11d48"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, 14); ctx.lineTo(cx, 292); ctx.stroke();
+    }
+
+    function drawTrack() {
+      const c = document.getElementById("trackCanvas"), ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height);
+      const idx = Number(slider.value);
+      const pts = samples.map((s, i) => {
+        const t = (i / Math.max(1, samples.length)) * Math.PI * 2;
+        const speedScale = 0.92 + Math.min(0.14, (s.speed - 70) / 350);
+        return {
+          x: c.width / 2 + (Math.cos(t) * 375 + Math.sin(t * 2) * 75) * speedScale,
+          y: c.height / 2 + Math.sin(t) * 116 * speedScale
+        };
+      });
+      ctx.strokeStyle = "#334155"; ctx.lineWidth = 18; ctx.beginPath();
+      pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.closePath(); ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8"; ctx.font = "600 16px -apple-system,sans-serif";
+      const step = Math.max(1, Math.floor(pts.length / 6));
+      for (let i = 0; i < pts.length; i += step) {
+        const p = pts[i];
+        ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillText(`${samples[i].m}m`, p.x + 10, p.y - 8);
+      }
+      const p = pts[idx] || pts[0];
+      ctx.fillStyle = "#e11d48"; ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
+    }
+
+    let currentHeat = "h1";
+    function renderHeat(mode = currentHeat) {
+      currentHeat = mode;
+      const g = document.getElementById("heatmapGrid"); g.innerHTML = "";
+      const slice = samples.slice(0, 80);
+      const avg = Math.round(slice.reduce((a, s) => a + s[mode], 0) / Math.max(1, slice.length));
+      document.getElementById("heatSummary").textContent = `Keskiarvo (${mode.toUpperCase()}): ${avg} °C`;
+      slice.forEach(s => {
+        const norm = Math.max(0, Math.min(1, (s[mode] - 480) / 210));
+        const d = document.createElement("div"); d.className = "cell";
+        d.style.background = `hsl(${(1 - norm) * 210},86%,52%)`;
+        g.appendChild(d);
+      });
+    }
+    document.querySelectorAll(".heatBtn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".heatBtn").forEach(x => x.classList.remove("primary"));
+      b.classList.add("primary"); renderHeat(b.dataset.heat);
+    }));
+
+    function rebuildLaps() {
+      const avgSpd = samples.reduce((a, s) => a + s.speed, 0) / Math.max(1, samples.length);
+      const baseLap = Math.max(38, 47.4 - (avgSpd - 74) * 0.08);
+      const rows = [0, 1, 2, 3].map(k => {
+        const maxSpd = Math.max(...samples.map(x => x.speed)) - k * 0.35;
+        const minRpm = Math.min(...samples.map(x => x.rpm)) + k * 45;
+        const t = baseLap + (k === 1 ? -0.45 : k * 0.22);
+        return { name: `L${k + 1}`, t, maxSpd, minRpm };
+      });
+      const best = Math.min(...rows.map(r => r.t));
+      document.getElementById("kpiLap").textContent = `${best.toFixed(2)}s`;
+      document.getElementById("lapTable").innerHTML = rows.map(r => {
+        const diff = r.t - best;
+        return `<tr class="${diff === 0 ? "best" : ""}"><td>${r.name}</td><td>${r.t.toFixed(2)}s</td><td>${r.maxSpd.toFixed(1)} km/h</td><td>${Math.round(r.minRpm).toLocaleString("fi-FI")}</td><td>${diff === 0 ? "0.00s" : `+${diff.toFixed(2)}s`}</td></tr>`;
+      }).join("");
+    }
+
+    function cornerStats(arr) {
+      const seg = (a, b) => {
+        const s = arr.slice(Math.floor(arr.length * a), Math.max(Math.floor(arr.length * a) + 1, Math.floor(arr.length * b)));
+        return { apex: s[Math.floor(s.length / 2)].speed, outSpd: s[s.length - 1].speed };
+      };
+      return [
+        { name: "T1 Neulansilmä", ...seg(0.05, 0.35) },
+        { name: "T2 Shikaani", ...seg(0.35, 0.68) },
+        { name: "T3 Takasuora", ...seg(0.68, 0.98) }
+      ];
+    }
+
+    function renderComparison() {
+      const keyA = document.getElementById("driverA").value;
+      const keyB = document.getElementById("driverB").value;
+      const nameA = keyA === "Laakkonen" ? "Laakkonen" : "Vepsäläinen";
+      const nameB = keyB === "Laakkonen" ? "Laakkonen" : "Vepsäläinen";
+      document.getElementById("thDriverA").textContent = `${nameA} (Apex / Ulostulo)`;
+      document.getElementById("thDriverB").textContent = `${nameB} (Apex / Ulostulo)`;
+      document.getElementById("strengthTitle").textContent = `Missä ${nameA} on parempi vs. ${nameB}`;
+      document.getElementById("fixTitle").textContent = `Mitä ${nameA}n pitää korjata`;
+
+      const cA = cornerStats(driverDatasets[keyA] || samples);
+      const cB = cornerStats(driverDatasets[keyB] || samples);
+      const strengths = [], fixes = [];
+
+      document.getElementById("cornerTable").innerHTML = cA.map((a, i) => {
+        const b = cB[i];
+        const diff = (a.apex + a.outSpd) / 2 - (b.apex + b.outSpd) / 2;
+        if (diff >= 0.3) {
+          strengths.push(`${a.name}: +${diff.toFixed(1)} km/h parempi kokonaisvauhti (ulostulo ${a.outSpd.toFixed(0)} km/h).`);
+        } else if (diff <= -0.3) {
+          fixes.push(`${a.name}: ${diff.toFixed(1)} km/h jäljessä ${nameB}:ä — vapauta jarru aiemmin ja hae parempi ulostulo.`);
+        }
+        return `<tr>
+          <td>${a.name}</td>
+          <td>${a.apex.toFixed(0)} / ${a.outSpd.toFixed(0)} km/h</td>
+          <td>${b.apex.toFixed(0)} / ${b.outSpd.toFixed(0)} km/h</td>
+          <td>${diff >= 0 ? "+" : ""}${diff.toFixed(1)} km/h</td>
+          <td>${diff >= 0 ? `${nameA} edellä` : `Korjaa ${nameA}`}</td>
+        </tr>`;
+      }).join("");
+
+      document.getElementById("coachStrengths").innerHTML = (strengths.length ? strengths : ["Vauhti on lähes tasan."]).map(x => `<li>${x}</li>`).join("");
+      document.getElementById("coachFixes").innerHTML = (fixes.length ? fixes : ["Ei merkittäviä eroja korjattavaksi."]).map(x => `<li>${x}</li>`).join("");
+    }
+
+    function calcGear() {
+      const f = Number(document.getElementById("frontSprocket").value) || 11;
+      const r = Number(document.getElementById("rearSprocket").value) || 78;
+      const c = Number(document.getElementById("tireCirc").value) || 1365;
+      const rpm = Number(document.getElementById("calcRpm").value) || 14500;
+      const slip = Number(document.getElementById("slipPct").value) || 0;
+      const ratio = r / f;
+      const speed = ((rpm * c * 60) / (ratio * 1e6)) * (1 - slip / 100);
+      document.getElementById("ratioOut").textContent = ratio.toFixed(2);
+      document.getElementById("speedOut").textContent = `~${Math.round(speed)} km/h`;
+      [10, 11, 12].forEach(t => {
+        const eq = ratio * t;
+        document.getElementById(`eq${t}Val`).textContent = `${eq.toFixed(1)}T`;
+        document.getElementById(`eq${t}Round`).textContent = `Pyöristetty: ${Math.round(eq)}T`;
+      });
+      return { f, r, ratio: ratio.toFixed(2), speed: Math.round(speed) };
+    }
+    ["frontSprocket","rearSprocket","tireCirc","calcRpm","slipPct"].forEach(id => document.getElementById(id).addEventListener("input", calcGear));
+
+    function updatePressures() {
+      const n = id => Number(document.getElementById(id).value) || 0;
+      const fCold = (n("pFlCold") + n("pFrCold")) / 2, fHot = (n("pFlHot") + n("pFrHot")) / 2;
+      const rCold = (n("pRlCold") + n("pRrCold")) / 2, rHot = (n("pRlHot") + n("pRrHot")) / 2;
+      const df = fHot - fCold, dr = rHot - rCold;
+      document.getElementById("deltaFront").textContent = `${df >= 0 ? "+" : ""}${df.toFixed(2)}`;
+      document.getElementById("deltaRear").textContent = `${dr >= 0 ? "+" : ""}${dr.toFixed(2)}`;
+      document.getElementById("avgFront").textContent = `KA ${fCold.toFixed(2)} → ${fHot.toFixed(2)}`;
+      document.getElementById("avgRear").textContent = `KA ${rCold.toFixed(2)} → ${rHot.toFixed(2)}`;
+      return { fCold, fHot, rCold, rHot, df, dr };
+    }
+    ["pFlCold","pFlHot","pFrCold","pFrHot","pRlCold","pRlHot","pRrCold","pRrHot"].forEach(id => document.getElementById(id).addEventListener("input", updatePressures));
+
+    const fields = [
+      "pFlCold","pFlHot","pFrCold","pFrHot","pRlCold","pRlHot","pRrCold","pRrHot",
+      "setupDriver","setupSession","setupChassis","setupAxle","setupFrontTrack","setupRearTrack","setupCarb","setupNote",
+      "frontSprocket","rearSprocket","tireCirc","calcRpm","slipPct","wifiSsid","wifiEndpoint","wifiInterval"
+    ];
+    const setupKey = "sfn_telemetry_setup_v6", historyKey = "sfn_telemetry_history_v2";
+    const collectData = () => Object.fromEntries(fields.map(id => [id, document.getElementById(id).value]));
+    const applyData = d => { fields.forEach(id => { if (d[id] !== undefined) document.getElementById(id).value = d[id]; }); updatePressures(); calcGear(); };
+    const loadHistory = () => { try { return JSON.parse(localStorage.getItem(historyKey) || "[]"); } catch { return []; } };
+    const saveHistory = list => { localStorage.setItem(historyKey, JSON.stringify(list)); renderHistory(); };
+
+    function renderHistory() {
+      const list = loadHistory(), body = document.getElementById("historyTable");
+      if (!list.length) { body.innerHTML = `<tr><td colspan="5" class="muted">Ei tallennettuja sessioita.</td></tr>`; return; }
+      body.innerHTML = list.map((it, idx) => `
+        <tr>
+          <td><strong>${it.session}</strong><div class="muted">${it.time}</div></td>
+          <td>${it.driver}</td>
+          <td>E: ${it.fCold.toFixed(2)}→${it.fHot.toFixed(2)} | T: ${it.rCold.toFixed(2)}→${it.rHot.toFixed(2)}</td>
+          <td>${it.f}T/${it.r}T (${it.ratio})</td>
+          <td class="actions-cell"><button class="mini" data-load="${idx}">Lataa</button><button class="ghost mini" data-del="${idx}">Poista</button></td>
+        </tr>
+      `).join("");
+      body.querySelectorAll("[data-load]").forEach(b => b.addEventListener("click", () => {
+        const it = loadHistory()[Number(b.dataset.load)]; if (!it) return;
+        applyData(it.data); localStorage.setItem(setupKey, JSON.stringify(it.data));
+      }));
+      body.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+        const arr = loadHistory(); arr.splice(Number(b.dataset.del), 1); saveHistory(arr);
+      }));
+    }
+
+    document.getElementById("saveSessionBtn").addEventListener("click", () => {
+      const data = collectData(); localStorage.setItem(setupKey, JSON.stringify(data));
+      const p = updatePressures(), g = calcGear();
+      saveHistory([{ time: new Date().toLocaleString("fi-FI"), session: data.setupSession.trim() || "Ajo", driver: data.setupDriver, ...p, ...g, data }, ...loadHistory()].slice(0, 30));
+    });
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => saveHistory([]));
+    document.getElementById("exportSetupBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ setup: collectData(), history: loadHistory() }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "sfn-sessions.json"; a.click();
+    });
+
+    function rebuildAllViews() {
+      rebuildLaps();
+      renderHeat(currentHeat);
+      renderComparison();
+      setCursor(Number(slider.value) || 0);
+    }
+
+    function applyTelemetryText(text, sourceLabel) {
+      let parsed = [];
+      try {
+        const json = JSON.parse(text);
+        const arr = Array.isArray(json) ? json : (json.samples || json.data || []);
+        parsed = arr.map((r, i) => ({
+          m: Number(r.m ?? r.distance ?? i * 10) || i * 10,
+          speed: Number(r.speed ?? r.spd ?? 70),
+          rpm: Number(r.rpm ?? 11000) || 11000,
+          h1: Number(r.h1 ?? r.egt1 ?? 580) || 580,
+          h2: Number(r.h2 ?? r.egt2 ?? 570) || 570
+        })).filter(x => Number.isFinite(x.speed));
+      } catch {
+        parsed = text.trim().split(/\r?\n/).slice(1).map((line, i) => {
+          const p = line.split(/[;,]/).map(v => Number(v.trim()));
+          return { m: p[0] || i * 10, speed: p[1] || 70, rpm: p[2] || 11000, h1: p[3] || 580, h2: p[4] || 570 };
+        }).filter(x => Number.isFinite(x.speed));
+      }
+      if (!parsed.length) return false;
+      activeDriver = document.getElementById("setupDriver").value.includes("Vepsäläinen") ? "Vepsäläinen" : "Laakkonen";
+      driverDatasets[activeDriver] = parsed;
+      samples = parsed;
+      document.getElementById("dataSourceLabel").textContent = `Lähde: ${sourceLabel} • ${activeDriver}`;
+      rebuildAllViews();
+      return true;
+    }
+
+    function setWifiUi(state, text) {
+      document.getElementById("wifiDot").className = "dot" + (state === "ok" ? " ok" : state === "err" ? " err" : "");
+      document.getElementById("wifiHeaderBadge").lastChild.textContent = `Unigo Wi-Fi: ${text}`;
+      document.getElementById("wifiStatus").textContent = `Tila: ${text}`;
+    }
+
+    async function fetchUnigo(showNote = true) {
+      const ssid = document.getElementById("wifiSsid").value.trim() || "Unigo-One";
+      const ep = document.getElementById("wifiEndpoint").value.trim();
+      localStorage.setItem(setupKey, JSON.stringify(collectData()));
+      if (!ep) { setWifiUi("warn", `${ssid} • Anna URL`); return; }
+      setWifiUi("warn", `Haetaan ${ssid}...`);
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 4500);
+      try {
+        const res = await fetch(ep, { signal: ctrl.signal });
+        clearTimeout(t);
+        const txt = await res.text();
+        if (applyTelemetryText(txt, `Wi-Fi (${ssid})`)) setWifiUi("ok", `${ssid} • Synkronoitu`);
+        else setWifiUi("err", `${ssid} • Tuntematon muoto`);
+      } catch {
+        clearTimeout(t);
+        setWifiUi("err", `${ssid} • Estetty (HTTPS/CORS)`);
+        if (showNote) document.getElementById("wifiStatus").textContent = "Tila: Safari esti suoran haun. Liitä CSV/JSON alle tai käytä 'Tuo CSV'.";
+      }
+    }
+
+    function schedulePoll() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      const sec = Number(document.getElementById("wifiInterval").value) || 0;
+      if (sec >= 2) pollTimer = setInterval(() => fetchUnigo(false), sec * 1000);
+    }
+
+    document.getElementById("fetchUnigoBtn").addEventListener("click", () => { fetchUnigo(true); schedulePoll(); });
+    document.getElementById("wifiInterval").addEventListener("change", schedulePoll);
+    document.getElementById("pasteImportBtn").addEventListener("click", () => {
+      const raw = document.getElementById("rawPaste").value;
+      if (applyTelemetryText(raw, "Liitetty Wi-Fi-data")) setWifiUi("ok", "Liitetty data tuotu");
+      else setWifiUi("err", "Tyhjä tai virheellinen data");
+    });
+    document.getElementById("csvInput").addEventListener("change", async e => {
+      const f = e.target.files?.[0]; if (!f) return;
+      if (applyTelemetryText(await f.text(), f.name)) setWifiUi("ok", `CSV tuotu (${f.name})`);
+    });
+    document.getElementById("demoBtn").addEventListener("click", () => {
+      driverDatasets.Laakkonen = makeDriverDataset("Laakkonen");
+      driverDatasets.Vepsäläinen = makeDriverDataset("Vepsäläinen");
+      samples = driverDatasets[activeDriver];
+      document.getElementById("dataSourceLabel").textContent = `Lähde: Demodata • ${activeDriver}`;
+      rebuildAllViews();
+    });
+    document.getElementById("driverA").addEventListener("change", renderComparison);
+    document.getElementById("driverB").addEventListener("change", renderComparison);
+    document.getElementById("setupDriver").addEventListener("change", e => {
+      activeDriver = e.target.value.includes("Vepsäläinen") ? "Vepsäläinen" : "Laakkonen";
+      samples = driverDatasets[activeDriver];
+      document.getElementById("dataSourceLabel").textContent = `Lähde: Aktiivinen • ${activeDriver}`;
+      rebuildAllViews();
+    });
+    document.getElementById("clearCacheBtn").addEventListener("click", async () => {
+      if ("caches" in window) {
+        const ks = await caches.keys();
+        await Promise.all(ks.map(k => caches.delete(k)));
+      }
+      location.reload();
+    });
+
+    try { applyData(JSON.parse(localStorage.getItem(setupKey) || "{}")); } catch {}
+    renderHistory(); updatePressures(); calcGear(); rebuildAllViews(); schedulePoll();
+
+    if ("serviceWorker" in navigator && location.protocol === "https:") {
+      const sw = new Blob([`const CACHE="sfn-telemetry-v6";self.addEventListener("install",e=>self.skipWaiting());self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));self.addEventListener("fetch",e=>e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return r;}).catch(()=>caches.match(e.request))));`], { type: "text/javascript" });
+      navigator.serviceWorker.register(URL.createObjectURL(sw)).catch(() => {});
+    }
+  </script>
+</body>
+</html>
